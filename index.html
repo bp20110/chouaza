@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#123a46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="町字道場">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; height: 100%; }
+body { margin: 0; overscroll-behavior: none; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body><title>町字マップ道場</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: one-screen map app — slim header, mode tabs, full-bleed map, floating question card on top, answer sheet at bottom. */
+:root {
+  --bg: #e9eee8;          /* 地形図の淡い地色 */
+  --surface: #f8faf6;
+  --ink: #1d2a30;
+  --muted: #5d6b6f;
+  --line: #c7d0c8;
+  --accent: #0b6a86;      /* 河川の青 */
+  --accent-ink: #ffffff;
+  --hit: #2c8a4b;
+  --near: #c48a12;
+  --miss: #c2462f;
+  --town-stroke: #ffffff;
+  --shadow: 0 6px 24px rgb(20 40 50 / .14);
+  --a0: #d9e4cf; --a1: #e4dcc8; --a2: #d6dbe8; --a3: #e6d4d4; --a4: #d2e3e1;
+  --a5: #e3e0cc; --a6: #dcd3e4; --a7: #cfe0d6; --a8: #e8d9c4;
+  --b0: #6f9a4f; --b1: #a98a45; --b2: #5f74a8; --b3: #b06a6a; --b4: #3f918a;
+  --b5: #9a9440; --b6: #85699f; --b7: #4b8f66; --b8: #b07a3a;
+  --rail: #2b3236; --rail-dash: #ffffff;
+  --road-case: #ffffff; --road-nat: #e07a2e; --road-pref: #e2b736; --road-exp: #2f8a5f;
+  --road-nat-ink: #b0561a; --road-pref-ink: #8a6a0a;
+  --font-display: "Dela Gothic One", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121a1d; --surface: #1b2529; --ink: #e3ebe8; --muted: #93a3a5; --line: #2f3d42;
+  --accent: #4fb3cf; --accent-ink: #0c1a1f; --hit: #5cc27f; --near: #e2b04a; --miss: #ef7a62;
+  --town-stroke: #121a1d; --shadow: 0 6px 24px rgb(0 0 0 / .45);
+  --a0: #2b3a27; --a1: #3a3426; --a2: #283044; --a3: #3d2a2c; --a4: #213a38;
+  --a5: #36351f; --a6: #33293d; --a7: #22392c; --a8: #3c2f20;
+  --b0: #7fb35c; --b1: #c9a456; --b2: #7c93cf; --b3: #d08585; --b4: #55b5ab;
+  --b5: #bdb653; --b6: #a789c4; --b7: #62b484; --b8: #d39a52;
+  --rail: #d7dfdc; --rail-dash: #121a1d; --road-case: #121a1d; --road-nat: #e8914a; --road-pref: #d8b54a; --road-exp: #57b98a;
+  --road-nat-ink: #f0a46a; --road-pref-ink: #e6c86a;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121a1d; --surface: #1b2529; --ink: #e3ebe8; --muted: #93a3a5; --line: #2f3d42;
+  --accent: #4fb3cf; --accent-ink: #0c1a1f; --hit: #5cc27f; --near: #e2b04a; --miss: #ef7a62;
+  --town-stroke: #121a1d; --shadow: 0 6px 24px rgb(0 0 0 / .45);
+  --a0: #2b3a27; --a1: #3a3426; --a2: #283044; --a3: #3d2a2c; --a4: #213a38;
+  --a5: #36351f; --a6: #33293d; --a7: #22392c; --a8: #3c2f20;
+  --b0: #7fb35c; --b1: #c9a456; --b2: #7c93cf; --b3: #d08585; --b4: #55b5ab;
+  --b5: #bdb653; --b6: #a789c4; --b7: #62b484; --b8: #d39a52;
+  --rail: #d7dfdc; --rail-dash: #121a1d; --road-case: #121a1d; --road-nat: #e8914a; --road-pref: #d8b54a; --road-exp: #57b98a;
+  --road-nat-ink: #f0a46a; --road-pref-ink: #e6c86a;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; display: flex; flex-direction: column; }
+header.top { display: flex; align-items: center; gap: 12px; padding-block: 10px 6px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: .02em; white-space: nowrap; }
+.progress { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; }
+.progress .bar { width: 70px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+.iconbtn { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: .82rem; white-space: nowrap; }
+
+nav.modes { display: flex; gap: 4px; padding-block: 0 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+nav.modes button { flex: 1; border: 0; background: transparent; padding: 8px 4px; border-radius: 8px; font-weight: 700; color: var(--muted); }
+nav.modes button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+.stage { position: relative; flex: 1; min-height: 0; border-top: 1px solid var(--line); overflow: hidden; }
+svg#map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; display: block; }
+#towns path { stroke: var(--town-stroke); stroke-width: 1.2; vector-effect: non-scaling-stroke; fill-rule: evenodd; transition: fill .25s; }
+#towns path.lv { fill-opacity: 1; }
+#towns path.target { fill: var(--accent) !important; }
+#towns path.hit { fill: var(--hit) !important; }
+#towns path.missed { fill: var(--miss) !important; }
+#towns path.picked { fill: var(--near) !important; }
+#towns path.sel { fill: var(--accent) !important; }
+#labels text, #arealabels text, #fx text { paint-order: stroke; stroke: var(--bg); stroke-linejoin: round; fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; font-family: var(--font-body); font-weight: 700; }
+#arealabels text { font-family: var(--font-display); font-weight: 400; fill: var(--muted); }
+#overlay, #overlay2 { pointer-events: none; }
+#overlay path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+#roads .case { stroke: var(--road-case); stroke-width: 5; }
+#roads .nat { stroke: var(--road-nat); stroke-width: 3; }
+#roads .pref { stroke: var(--road-pref); stroke-width: 2.4; }
+#roads .exp { stroke: var(--road-exp); stroke-width: 3; }
+#rails .base { stroke: var(--rail); stroke-width: 3.2; }
+#rails .jr-dash { stroke: var(--rail-dash); stroke-width: 1.8; stroke-linecap: butt; }
+#rails .shin { stroke: var(--rail); stroke-width: 2; opacity: .55; }
+#rails .pvt { stroke: var(--rail); stroke-width: 2.2; }
+#rails .ns { stroke: var(--rail); stroke-width: 1.6; }
+#map.far #roads .case { stroke-width: 3; }
+#map.far #roads .nat, #map.far #roads .exp { stroke-width: 1.8; }
+#map.far #roads .pref { stroke-width: 1.4; }
+#map.far #rails .base, #map.far #rails .pvt { stroke-width: 2; }
+#map.far #rails .jr-dash { stroke-width: 1; }
+#map.far #roads { opacity: .75; }
+#stations circle { fill: var(--surface); stroke: var(--rail); stroke-width: 2; vector-effect: non-scaling-stroke; }
+#stations text, #roadlabels text { paint-order: stroke; stroke: var(--bg); stroke-linejoin: round; pointer-events: none; font-family: var(--font-body); font-weight: 700; dominant-baseline: central; }
+#stations text { fill: var(--rail); text-anchor: start; }
+#stations.nolabel text { display: none; }
+#roadlabels text { text-anchor: middle; }
+#roadlabels text.nat { fill: var(--road-nat-ink); } #roadlabels text.pref { fill: var(--road-pref-ink); } #roadlabels text.exp { fill: var(--road-exp); }
+.attrib { position: absolute; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(4px + var(--sheet-h, 0px)); font-size: .62rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 75%, transparent); padding: 1px 5px; border-radius: 4px; pointer-events: none; transition: bottom .2s; }
+.zoom button.layer[aria-pressed="false"] { opacity: .55; }
+#fx line { stroke: var(--ink); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; stroke-width: 2; }
+#fx circle { fill: var(--ink); stroke: var(--bg); vector-effect: non-scaling-stroke; stroke-width: 2; }
+
+.card { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); top: 10px;
+  max-width: 520px; margin-inline: auto; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+.card .q { min-width: 0; flex: 1; }
+.card .area { font-size: .78rem; color: var(--muted); letter-spacing: .08em; }
+.card .name { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.25; overflow-wrap: anywhere; }
+.card .name small { font-family: var(--font-body); font-weight: 700; font-size: .6em; color: var(--muted); margin-right: 2px; }
+.card .hint { font-size: .8rem; color: var(--muted); }
+.card .stat { text-align: right; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card .stat b { display: block; font-size: 1.25rem; color: var(--ink); font-family: var(--font-display); font-weight: 400; }
+
+.zoom { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + var(--sheet-h, 0px)); display: flex; flex-direction: column; gap: 6px; transition: bottom .2s; }
+.zoom button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 1.1rem; box-shadow: var(--shadow); }
+.zoom button.fit { font-size: .7rem; font-weight: 700; }
+
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); box-shadow: 0 -6px 24px rgb(20 40 50 / .12);
+  border-radius: 16px 16px 0 0; padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sheet-inner { max-width: 560px; margin-inline: auto; display: flex; flex-direction: column; gap: 10px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choices button { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 8px; text-align: left; min-width: 0; }
+.choices button .ca { display: block; font-size: .7rem; color: var(--muted); }
+.choices button .cn { display: block; font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+.choices button.ok { background: var(--hit); border-color: var(--hit); color: #fff; }
+.choices button.ng { background: var(--miss); border-color: var(--miss); color: #fff; }
+.choices button.ok .ca, .choices button.ng .ca { color: rgb(255 255 255 / .85); }
+.choices button:disabled { cursor: default; }
+.feedback { display: flex; align-items: center; gap: 12px; }
+.verdict { font-family: var(--font-display); font-size: 1.3rem; }
+.verdict.hit { color: var(--hit); } .verdict.near { color: var(--near); } .verdict.miss { color: var(--miss); }
+.fbtext { font-size: .88rem; color: var(--muted); min-width: 0; flex: 1; }
+.next { margin-left: auto; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 700; padding: 10px 22px; border-radius: 999px; white-space: nowrap; }
+.learninfo { font-size: .9rem; color: var(--muted); }
+.learninfo b { color: var(--ink); font-size: 1.1rem; }
+
+.panel-wrap { position: fixed; inset: 0; background: rgb(10 20 25 / .45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+.panel { background: var(--surface); width: 100%; max-width: 560px; max-height: 85%; overflow: auto; border-radius: 16px 16px 0 0;
+  padding-block: 18px calc(18px + env(safe-area-inset-bottom, 0px)); padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.panel h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.15rem; }
+.panel p { margin: 0; font-size: .85rem; color: var(--muted); line-height: 1.6; }
+.arealist { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.arealist label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.arealist .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.arealist .an { font-weight: 700; }
+.arealist .ap { margin-left: auto; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.arealist input { width: 18px; height: 18px; accent-color: var(--accent); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 8px 16px; font-weight: 700; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.danger { color: var(--miss); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">町字マップ道場</div>
+    <div class="progress" title="3回続けて正解した町字を「覚えた」と数えます">
+      <span>覚えた <b id="pcount">0</b>/<span id="ptotal">0</span></span>
+      <span class="bar"><i id="pbar"></i></span>
+    </div>
+    <button class="iconbtn" id="openPanel" type="button">出題範囲</button>
+  </header>
+  <nav class="modes" aria-label="モード">
+    <button type="button" data-mode="learn" aria-pressed="false">地図で学ぶ</button>
+    <button type="button" data-mode="where" aria-pressed="true">場所当て</button>
+    <button type="button" data-mode="name" aria-pressed="false">名前当て</button>
+  </nav>
+  <main class="stage" id="stage">
+    <svg id="map" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-label="町字の地図">
+      <g id="towns"></g>
+      <g id="overlay"><g id="roads"></g><g id="rails"></g></g>
+      <g id="arealabels"></g>
+      <g id="overlay2"><g id="stations"></g><g id="roadlabels"></g></g>
+      <g id="labels"></g><g id="fx"></g>
+    </svg>
+    <div class="loading" id="loading">地図データを読み込んでいます…</div>
+    <div class="card" id="card" hidden>
+      <div class="q">
+        <div class="area" id="qArea"></div>
+        <div class="name" id="qName"></div>
+        <div class="hint" id="qHint"></div>
+      </div>
+      <div class="stat"><b id="streak">0</b>連続正解</div>
+    </div>
+    <div class="zoom" id="zoom">
+      <button type="button" id="zin" aria-label="拡大">＋</button>
+      <button type="button" id="zout" aria-label="縮小">－</button>
+      <button type="button" id="zfit" class="fit" aria-label="全体を表示">全体</button>
+      <button type="button" id="zlayer" class="fit layer" aria-pressed="true" aria-label="線路と道路の表示を切り替え">線路<br>道路</button>
+    </div>
+    <div class="attrib" id="attrib" hidden>線路・駅・道路 © OpenStreetMap contributors</div>
+    <div class="sheet" id="sheet" hidden><div class="sheet-inner" id="sheetInner"></div></div>
+  </main>
+</div>
+
+<div class="panel-wrap" id="panelWrap" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <h2 id="panelTitle">出題範囲</h2>
+    <p>チェックした市・区の町字だけが出題されます。右の数字は「覚えた数／町字数」です。</p>
+    <div class="arealist" id="areaList"></div>
+    <div class="row">
+      <button type="button" class="btn" id="allOn">すべて選ぶ</button>
+      <button type="button" class="btn primary" id="closePanel">決定</button>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--a0)"></i>まだ</span>
+      <span><i style="background:var(--b0);opacity:.55"></i>1〜2回正解</span>
+      <span><i style="background:var(--b0)"></i>覚えた（3回連続）</span>
+    </div>
+    <div class="legend">
+      <span><i style="background:repeating-linear-gradient(90deg,var(--rail) 0 6px,var(--rail-dash) 6px 12px);height:5px;border:1px solid var(--rail)"></i>JR</span>
+      <span><i style="background:var(--rail);height:3px"></i>私鉄・新幹線</span>
+      <span><i style="background:var(--road-nat);height:4px"></i>国道</span>
+      <span><i style="background:var(--road-pref);height:4px"></i>主な通り</span>
+      <span><i style="background:var(--road-exp);height:4px"></i>高速道路</span>
+    </div>
+    <p>線路・駅・道路は OpenStreetMap（© OpenStreetMap contributors, ODbL）のデータです。区域は総務省統計局「令和2年国勢調査 小地域境界データ」（e-Stat）を加工しています。丁目は一つの町字にまとめています。進捗はこの端末のブラウザに保存されます。</p>
+    <div class="row">
+      <button type="button" class="btn danger" id="resetBtn">進捗をリセット</button>
+      <span id="resetConfirm" hidden class="row"><span style="font-size:.85rem">本当に消しますか？</span>
+        <button type="button" class="btn danger" id="resetYes">消す</button><button type="button" class="btn" id="resetNo">やめる</button></span>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const AREAS = ['西区','北区','大宮区','見沼区','中央区','桜区','岩槻区','上尾市','桶川市'];
+const LON0 = 139.64, LAT0 = 35.94, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 110950;
+const proj = (lon, lat) => [(lon - LON0) * KX, -(lat - LAT0) * KY];
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const svg = $('map'), gTowns = $('towns'), gLabels = $('labels'), gArea = $('arealabels'), gFx = $('fx');
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('chouaza.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('chouaza.' + k, JSON.stringify(v)); } catch {} }
+};
+let prog = store.get('prog', {});          // id -> {lv, seen, ok}
+let enabled = store.get('areas', AREAS.slice());
+let mode = store.get('mode', 'where');
+let streak = 0;
+
+let towns = [], byId = new Map(), extent;
+let vb = { x: 0, y: 0, w: 1, h: 1 };
+let state = null;   // current question
+const recent = [];
+
+const areaOf = t => t.city.replace('さいたま市', '');
+const nameHTML = n => n.startsWith('大字') ? '<small>大字</small>' + esc(n.slice(2)) : esc(n);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shortName = n => n.replace(/^大字/, '');
+const lv = id => (prog[id] && prog[id].lv) || 0;
+
+// ---------- data ----------
+let overlayOn = store.get('overlay', true);
+const gOv = $('overlay'), gOv2 = $('overlay2'), gStations = $('stations'), gRoadLabels = $('roadlabels'), gRailDash = document.createElementNS(NS, 'g');
+fetch('towns.json').then(r => r.json()).then(raw => {
+  init(raw);
+  fetch('overlay.json').then(r => r.json()).then(buildOverlay).catch(() => {});
+}).catch(() => { $('loading').textContent = '地図データを読み込めませんでした。ページを再読み込みしてください。'; });
+
+function lineD(flat) {
+  let d = '';
+  for (let i = 0; i < flat.length; i += 2) { const [x, y] = proj(flat[i], flat[i + 1]); d += (i ? 'L' : 'M') + Math.round(x) + ' ' + Math.round(y); }
+  return d;
+}
+function mkPath(parent, d, cls) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); parent.appendChild(p); return p; }
+function buildOverlay(ov) {
+  const gRoads = $('roads'), gRails = $('rails');
+  const caseG = document.createElementNS(NS, 'g'), lineG = document.createElementNS(NS, 'g');
+  gRoads.append(caseG, lineG);
+  const order = { pref: 0, nat: 1, exp: 2 };
+  const roads = ov.roads.slice().sort((a, b) => order[a.k] - order[b.k]);
+  const SHORT = { '国道17号': '17号', '国道16号': '16号', '国道122号': '122号' };
+  const anchors = [];
+  for (const r of roads) {
+    const d = lineD(r.pts);
+    mkPath(caseG, d, 'case'); mkPath(lineG, d, r.k);
+    // label anchors every ~2.5 km along the road, at least 3.5 km apart per road name
+    let acc = 1200;
+    for (let i = 2; i < r.pts.length; i += 2) {
+      const a = proj(r.pts[i - 2], r.pts[i - 1]), b = proj(r.pts[i], r.pts[i + 1]);
+      acc += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (acc < 2500) continue;
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (anchors.some(o => o.g === r.g && Math.hypot(o.x - m[0], o.y - m[1]) < 3500)) continue;
+      anchors.push({ g: r.g, k: r.k, x: m[0], y: m[1] }); acc = 0;
+    }
+  }
+  for (const a of anchors) {
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', a.x.toFixed(0)); t.setAttribute('y', a.y.toFixed(0)); t.setAttribute('class', a.k);
+    t.textContent = SHORT[a.g] || a.g; gRoadLabels.appendChild(t);
+  }
+  const rorder = { shin: 0, pvt: 1, ns: 1, jr: 2 };
+  for (const r of ov.rails.slice().sort((a, b) => rorder[a.k] - rorder[b.k])) {
+    const d = lineD(r.pts);
+    if (r.k === 'jr') { mkPath(gRails, d, 'base'); mkPath(gRailDash, d, 'jr-dash'); }
+    else mkPath(gRails, d, r.k);
+  }
+  gRails.appendChild(gRailDash);
+  for (const s of ov.stations) {
+    const [x, y] = proj(s.p[0], s.p[1]);
+    const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x.toFixed(0)); c.setAttribute('cy', y.toFixed(0));
+    const t = document.createElementNS(NS, 'text'); t.setAttribute('x', x.toFixed(0)); t.setAttribute('y', y.toFixed(0)); t.setAttribute('dx', '0.75em');
+    t.textContent = s.n;
+    gStations.append(c, t);
+  }
+  applyVB();
+}
+function setOverlay(on) {
+  overlayOn = on; store.set('overlay', on);
+  $('zlayer').setAttribute('aria-pressed', on); applyVB();
+}
+$('zlayer').onclick = () => setOverlay(!overlayOn);
+$('zlayer').setAttribute('aria-pressed', overlayOn);
+
+function init(raw) {
+  let X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
+  towns = raw.map(r => {
+    const rings = r.rings.map(fl => { const pts = []; for (let i = 0; i < fl.length; i += 2) pts.push(proj(fl[i], fl[i + 1])); return pts; });
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, best = null, bestA = 0;
+    for (const ring of rings) {
+      let a = 0, cx = 0, cy = 0;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j];
+        const f = xj * yi - xi * yj; a += f; cx += (xi + xj) * f; cy += (yi + yj) * f;
+        if (xi < x0) x0 = xi; if (xi > x1) x1 = xi; if (yi < y0) y0 = yi; if (yi > y1) y1 = yi;
+      }
+      if (Math.abs(a) > bestA && a !== 0) { bestA = Math.abs(a); best = [cx / (3 * a), cy / (3 * a)]; }
+    }
+    const t = { ...r, area: areaOf(r), rings, bbox: [x0, y0, x1, y1], c: best || [(x0 + x1) / 2, (y0 + y1) / 2] };
+    X0 = Math.min(X0, x0); Y0 = Math.min(Y0, y0); X1 = Math.max(X1, x1); Y1 = Math.max(Y1, y1);
+    return t;
+  });
+  extent = [X0, Y0, X1, Y1];
+  for (const t of towns) {
+    byId.set(t.id, t);
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', t.rings.map(r => 'M' + r.map(([x, y]) => Math.round(x) + ' ' + Math.round(y)).join('L') + 'Z').join(''));
+    p.dataset.id = t.id;
+    t.el = p; gTowns.appendChild(p);
+    const tx = document.createElementNS(NS, 'text');
+    tx.setAttribute('x', t.c[0].toFixed(0)); tx.setAttribute('y', t.c[1].toFixed(0));
+    tx.textContent = shortName(t.name); t.label = tx;
+  }
+  for (const a of AREAS) {
+    const ts = towns.filter(t => t.area === a); if (!ts.length) continue;
+    // label at the town centroid nearest to the area's mean centre
+    const mx = ts.reduce((s, t) => s + t.c[0], 0) / ts.length, my = ts.reduce((s, t) => s + t.c[1], 0) / ts.length;
+    const anchor = ts.reduce((b, t) => Math.hypot(t.c[0] - mx, t.c[1] - my) < Math.hypot(b.c[0] - mx, b.c[1] - my) ? t : b);
+    const tx = document.createElementNS(NS, 'text');
+    tx.setAttribute('x', anchor.c[0].toFixed(0)); tx.setAttribute('y', anchor.c[1].toFixed(0)); tx.textContent = a;
+    gArea.appendChild(tx);
+  }
+  $('loading').remove();
+  paintAll(); buildPanel(); updateProgress();
+  fitTo(enabledExtent(), false);
+  setMode(mode);
+  new ResizeObserver(() => { applyVB(); }).observe($('stage'));
+  new ResizeObserver(() => { $('stage').style.setProperty('--sheet-h', ($('sheet').hidden ? 0 : $('sheet').offsetHeight) + 'px'); }).observe($('sheet'));
+}
+
+// ---------- painting ----------
+function paintTown(t) {
+  const i = AREAS.indexOf(t.area), l = lv(t.id);
+  const on = enabled.includes(t.area);
+  t.el.style.fill = l >= 3 ? `var(--b${i})` : l >= 1 ? `color-mix(in srgb, var(--b${i}) 50%, var(--a${i}))` : `var(--a${i})`;
+  t.el.style.opacity = on ? 1 : .35;
+}
+const paintAll = () => towns.forEach(paintTown);
+function updateProgress() {
+  const pool = towns.filter(t => enabled.includes(t.area));
+  const done = pool.filter(t => lv(t.id) >= 3).length;
+  $('pcount').textContent = done; $('ptotal').textContent = pool.length;
+  $('pbar').style.width = (pool.length ? 100 * done / pool.length : 0) + '%';
+}
+
+// ---------- view ----------
+function applyVB() {
+  svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  const m = svg.getScreenCTM(); if (!m) return;
+  const ppu = m.a; // pixels per metre
+  const fs = 12 / ppu;
+  gLabels.style.display = (mode === 'learn' && ppu > 0.045) ? '' : 'none';
+  gLabels.setAttribute('font-size', fs.toFixed(1)); gLabels.setAttribute('stroke-width', (3 / ppu).toFixed(1));
+  gArea.style.display = ppu < 0.07 && mode !== 'name' ? '' : 'none';
+  gArea.setAttribute('font-size', (15 / ppu).toFixed(1)); gArea.setAttribute('stroke-width', (4 / ppu).toFixed(1));
+  gFx.setAttribute('font-size', (14 / ppu).toFixed(1)); gFx.setAttribute('stroke-width', (4 / ppu).toFixed(1));
+  for (const c of gFx.querySelectorAll('circle')) c.setAttribute('r', (6 / ppu).toFixed(1));
+  // rail / station / road overlay
+  const hasOv = gStations.childNodes.length > 0;
+  gOv.style.display = gOv2.style.display = overlayOn ? '' : 'none';
+  $('attrib').hidden = !(overlayOn && hasOv);
+  if (overlayOn && hasOv) {
+    gRailDash.setAttribute('stroke-dasharray', `${(7 / ppu).toFixed(1)} ${(7 / ppu).toFixed(1)}`);
+    svg.classList.toggle('far', ppu < 0.03);
+    const r = (ppu > 0.03 ? 4.5 : 2.2) / ppu;
+    for (const c of gStations.querySelectorAll('circle')) c.setAttribute('r', r.toFixed(1));
+    gStations.setAttribute('font-size', (11 / ppu).toFixed(1)); gStations.setAttribute('stroke-width', (3 / ppu).toFixed(1));
+    gStations.classList.toggle('nolabel', ppu < 0.022);
+    gRoadLabels.style.display = ppu > 0.03 ? '' : 'none';
+    gRoadLabels.setAttribute('font-size', (11 / ppu).toFixed(1)); gRoadLabels.setAttribute('stroke-width', (3 / ppu).toFixed(1));
+  }
+}
+let anim = 0;
+function setVB(nv, animate) {
+  cancelAnimationFrame(anim);
+  if (![nv.x, nv.y, nv.w, nv.h].every(Number.isFinite) || nv.w <= 0) return;
+  if (![vb.x, vb.y, vb.w, vb.h].every(Number.isFinite)) animate = false;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!animate || reduce) { vb = nv; applyVB(); return; }
+  const from = { ...vb }, t0 = performance.now(), D = 450;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    vb = { x: from.x + (nv.x - from.x) * e, y: from.y + (nv.y - from.y) * e, w: from.w + (nv.w - from.w) * e, h: from.h + (nv.h - from.h) * e };
+    applyVB(); if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+function visibleRect() {   // usable map area in px, excluding card & sheet
+  const r = $('stage').getBoundingClientRect();
+  const top = $('card').hidden ? 0 : $('card').offsetHeight + 16;
+  const bot = $('sheet').hidden ? 0 : $('sheet').offsetHeight;
+  return { w: r.width, h: Math.max(80, r.height - top - bot), top, bot, H: r.height };
+}
+function fitTo([x0, y0, x1, y1], animate = true, minSize = 0) {
+  const v = visibleRect();
+  if (!v.w || !v.H) { requestAnimationFrame(() => fitTo([x0, y0, x1, y1], false, minSize)); return; }
+  let w = Math.max(x1 - x0, minSize), h = Math.max(y1 - y0, minSize);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const s = Math.max(w / v.w, h / v.h) * 1.12;           // metres per px
+  // full stage in metres, then shift so that bbox sits in the visible band
+  const W = (v.w) * s, H = v.H * s;
+  const bandMid = (v.top + v.h / 2) * s;
+  setVB({ x: cx - W / 2, y: cy - bandMid, w: W, h: H }, animate);
+}
+function enabledExtent() {
+  const ts = towns.filter(t => enabled.includes(t.area));
+  const src = ts.length ? ts : towns;
+  return src.reduce((b, t) => [Math.min(b[0], t.bbox[0]), Math.min(b[1], t.bbox[1]), Math.max(b[2], t.bbox[2]), Math.max(b[3], t.bbox[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+}
+function zoomAt(px, py, f) {
+  const nw = Math.min(Math.max(vb.w / f, 400), 80000), k = nw / vb.w;
+  vb = { x: px - (px - vb.x) * k, y: py - (py - vb.y) * k, w: nw, h: vb.h * k }; applyVB();
+}
+function toMap(cx, cy) { const p = svg.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+
+// pointer: pan, pinch, tap
+const ptrs = new Map(); let moved = false, pinch0 = null, downAt = null;
+svg.addEventListener('pointerdown', e => {
+  svg.setPointerCapture(e.pointerId); cancelAnimationFrame(anim);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) { moved = false; downAt = { x: e.clientX, y: e.clientY }; }
+  if (ptrs.size === 2) { moved = true; const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+});
+svg.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId), cur = { x: e.clientX, y: e.clientY };
+  if (ptrs.size === 1) {
+    if (!moved && Math.hypot(cur.x - downAt.x, cur.y - downAt.y) > 6) moved = true;
+    if (moved) { const ppu = svg.getScreenCTM().a; vb.x -= (cur.x - prev.x) / ppu; vb.y -= (cur.y - prev.y) / ppu; applyVB(); }
+    ptrs.set(e.pointerId, cur);
+  } else if (ptrs.size === 2) {
+    ptrs.set(e.pointerId, cur);
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const mid = toMap((a.x + b.x) / 2, (a.y + b.y) / 2);
+    if (pinch0 && pinch0.d > 0) zoomAt(mid.x, mid.y, d / pinch0.d);
+    pinch0 = { d };
+  }
+});
+const endPtr = e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch0 = null;
+  if (ptrs.size === 0 && !moved && e.type === 'pointerup') onTap(e.clientX, e.clientY);
+};
+svg.addEventListener('pointerup', endPtr); svg.addEventListener('pointercancel', endPtr);
+svg.addEventListener('wheel', e => { e.preventDefault(); const p = toMap(e.clientX, e.clientY); zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+const centerZoom = f => zoomAt(vb.x + vb.w / 2, vb.y + vb.h / 2, f);
+$('zin').onclick = () => centerZoom(1.6); $('zout').onclick = () => centerZoom(1 / 1.6);
+$('zfit').onclick = () => fitTo(enabledExtent());
+
+function townAt(cx, cy) {
+  const el = document.elementFromPoint(cx, cy);
+  const p = el && el.closest && el.closest('#towns path');
+  return p ? byId.get(p.dataset.id) : null;
+}
+
+// ---------- geometry ----------
+function nearestOnTown(t, x, y) {
+  let best = Infinity, bp = null;
+  for (const r of t.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [ax, ay] = r[j], [bx, by] = r[i], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    let k = L ? ((x - ax) * dx + (y - ay) * dy) / L : 0; k = Math.max(0, Math.min(1, k));
+    const px = ax + k * dx, py = ay + k * dy, d = Math.hypot(x - px, y - py);
+    if (d < best) { best = d; bp = [px, py]; }
+  }
+  return { d: best, p: bp };
+}
+function inside(t, x, y) {
+  let c = false;
+  for (const r of t.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+const fmtDist = d => d < 1000 ? Math.round(d / 10) * 10 + 'm' : (d / 1000).toFixed(1) + 'km';
+
+// ---------- question selection ----------
+function pick() {
+  const pool = towns.filter(t => enabled.includes(t.area));
+  if (!pool.length) return null;
+  const W = [6, 3.5, 2, 0.7, 0.35, 0.2];
+  let cands = pool.filter(t => !recent.includes(t.id)); if (!cands.length) cands = pool;
+  const ws = cands.map(t => { const p = prog[t.id]; return p ? W[Math.min(p.lv, 5)] : 4; });
+  let r = Math.random() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < cands.length; i++) { r -= ws[i]; if (r <= 0) return cands[i]; }
+  return cands[cands.length - 1];
+}
+function record(t, result) {   // 'hit' | 'near' | 'miss'
+  const p = prog[t.id] || { lv: 0, seen: 0, ok: 0 };
+  p.seen++;
+  if (result === 'hit') { p.ok++; p.lv = Math.min(p.lv + 1, 6); streak++; }
+  else if (result === 'miss') { p.lv = 0; streak = 0; }
+  else { streak = 0; }
+  prog[t.id] = p; store.set('prog', prog);
+  recent.push(t.id); if (recent.length > 8) recent.shift();
+  $('streak').textContent = streak;
+  paintTown(t); updateProgress();
+}
+
+// ---------- modes ----------
+function clearMarks() {
+  for (const t of towns) t.el.classList.remove('target', 'hit', 'missed', 'picked', 'sel');
+  gFx.innerHTML = ''; gLabels.innerHTML = '';
+}
+function setMode(m) {
+  mode = m; store.set('mode', m);
+  document.querySelectorAll('nav.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  clearMarks(); state = null;
+  if (m === 'learn') startLearn(); else nextQuestion();
+  applyVB();
+}
+document.querySelectorAll('nav.modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+function showSheet(html) {
+  $('sheetInner').innerHTML = html; $('sheet').hidden = false;
+  $('stage').style.setProperty('--sheet-h', $('sheet').offsetHeight + 'px');
+}
+function hideSheet() { $('sheet').hidden = true; $('stage').style.setProperty('--sheet-h', '0px'); }
+function setCard(area, nameH, hint) {
+  $('card').hidden = false; $('qArea').textContent = area; $('qName').innerHTML = nameH; $('qHint').textContent = hint || '';
+}
+function addLabel(t, text) {
+  const tx = document.createElementNS(NS, 'text');
+  tx.setAttribute('x', t.c[0].toFixed(0)); tx.setAttribute('y', t.c[1].toFixed(0)); tx.textContent = text || shortName(t.name);
+  gFx.appendChild(tx);
+}
+
+function startLearn() {
+  $('card').hidden = true;
+  for (const t of towns) gLabels.appendChild(t.label);
+  showSheet('<div class="learninfo" id="learnInfo">町字をタップすると名前が出ます。拡大すると地図上にも名前が表示されます。</div>');
+  fitTo(enabledExtent(), true);
+}
+
+function nextQuestion() {
+  clearMarks();
+  const t = pick();
+  if (!t) { setCard('', '出題範囲が空です', '「出題範囲」から市・区を選んでください'); hideSheet(); return; }
+  state = { t, answered: false };
+  const area = (t.city.startsWith('さいたま市') ? 'さいたま市 ' : '') + t.area;
+  if (mode === 'where') {
+    setCard(area, nameHTML(t.name), '地図でこの町字をタップ（2本指・ホイールで拡大）');
+    hideSheet();
+    fitTo(enabledExtent(), true);
+  } else {
+    setCard('この町字はどこ？', '<span style="color:var(--accent)">■</span> 色のついた町字', area + ' にあります');
+    t.el.classList.add('target');
+    const opts = distractors(t).concat(t).sort(() => Math.random() - .5);
+    state.opts = opts;
+    showSheet('<div class="choices">' + opts.map((o, i) =>
+      `<button type="button" data-i="${i}"><span class="ca">${esc(o.city)}</span><span class="cn">${nameHTML(o.name)}</span></button>`).join('') + '</div>');
+    document.querySelectorAll('.choices button').forEach(b => b.onclick = () => answerName(+b.dataset.i));
+    const [x0, y0, x1, y1] = t.bbox;
+    const pad = 2500; fitTo([x0 - pad, y0 - pad, x1 + pad, y1 + pad], true);
+  }
+}
+function distractors(t) {
+  // nearest other towns — the ones most worth telling apart
+  const others = towns.filter(o => o !== t && shortName(o.name) !== shortName(t.name))
+    .map(o => ({ o, d: Math.hypot(o.c[0] - t.c[0], o.c[1] - t.c[1]) })).sort((a, b) => a.d - b.d).slice(0, 7);
+  const out = [];
+  while (out.length < 3 && others.length) {
+    const o = others.splice(Math.floor(Math.random() * others.length), 1)[0].o;
+    if (!out.some(x => shortName(x.name) === shortName(o.name))) out.push(o);
+  }
+  return out;
+}
+
+function answerName(i) {
+  if (!state || state.answered) return;
+  state.answered = true;
+  const { t, opts } = state, chosen = opts[i], ok = chosen === t;
+  document.querySelectorAll('.choices button').forEach((b, k) => {
+    b.disabled = true;
+    if (opts[k] === t) b.classList.add('ok'); else if (k === i) b.classList.add('ng');
+  });
+  t.el.classList.remove('target'); t.el.classList.add(ok ? 'hit' : 'target');
+  addLabel(t);
+  if (!ok) { chosen.el.classList.add('picked'); addLabel(chosen); }
+  record(t, ok ? 'hit' : 'miss');
+  setCard(ok ? '正解' : 'ちがいます', nameHTML(t.name), ok ? '' : `選んだ「${shortName(chosen.name)}」はオレンジ色の場所です`);
+  const sh = $('sheetInner');
+  const row = document.createElement('div'); row.className = 'feedback';
+  row.innerHTML = `<span class="verdict ${ok ? 'hit' : 'miss'}">${ok ? '正解！' : '残念'}</span><span class="fbtext">${ok ? '' : esc(t.city) + 'の' + esc(shortName(t.name))}</span><button type="button" class="next" id="nextBtn">次へ</button>`;
+  sh.appendChild(row); $('stage').style.setProperty('--sheet-h', $('sheet').offsetHeight + 'px');
+  $('nextBtn').onclick = nextQuestion; $('nextBtn').focus({ preventScroll: true });
+  if (!ok) {
+    const b = [Math.min(t.bbox[0], chosen.bbox[0]), Math.min(t.bbox[1], chosen.bbox[1]), Math.max(t.bbox[2], chosen.bbox[2]), Math.max(t.bbox[3], chosen.bbox[3])];
+    fitTo(b, true, 2500);
+  }
+}
+
+function onTap(cx, cy) {
+  if (mode === 'learn') {
+    const t = townAt(cx, cy);
+    for (const o of towns) o.el.classList.remove('sel');
+    if (!t) return;
+    t.el.classList.add('sel');
+    const p = prog[t.id];
+    $('learnInfo').innerHTML = `${esc(t.city)}<br><b>${nameHTML(t.name)}</b>${t.chome ? `　<span>（${t.chome}丁目まで）</span>` : ''}<br><span>${p ? `正解 ${p.ok} / 出題 ${p.seen}` : 'まだ出題されていません'}</span>`;
+    $('stage').style.setProperty('--sheet-h', $('sheet').offsetHeight + 'px');
+    return;
+  }
+  if (mode !== 'where' || !state || state.answered) return;
+  const t = state.t, m = toMap(cx, cy);
+  const hitIn = inside(t, m.x, m.y);
+  const near = hitIn ? { d: 0, p: [m.x, m.y] } : nearestOnTown(t, m.x, m.y);
+  const result = hitIn ? 'hit' : near.d < 400 ? 'near' : 'miss';
+  state.answered = true;
+  const tapped = townAt(cx, cy);
+  t.el.classList.add(result === 'hit' ? 'hit' : 'target');
+  if (tapped && tapped !== t) { tapped.el.classList.add('picked'); addLabel(tapped); }
+  addLabel(t);
+  if (!hitIn) {
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', m.x); ln.setAttribute('y1', m.y); ln.setAttribute('x2', near.p[0]); ln.setAttribute('y2', near.p[1]);
+    gFx.appendChild(ln);
+  }
+  const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', m.x); c.setAttribute('cy', m.y); gFx.appendChild(c);
+  record(t, result);
+  const words = { hit: '正解！', near: 'おしい', miss: 'はずれ' };
+  const detail = hitIn ? `${shortName(t.name)}の中をタップしました`
+    : `${fmtDist(near.d)}ずれています` + (tapped ? `（タップしたのは${tapped.area === t.area ? '' : tapped.area + 'の'}${shortName(tapped.name)}）` : '');
+  showSheet(`<div class="feedback"><span class="verdict ${result}">${words[result]}</span><span class="fbtext">${esc(detail)}</span><button type="button" class="next" id="nextBtn">次へ</button></div>`);
+  $('nextBtn').onclick = nextQuestion; $('nextBtn').focus({ preventScroll: true });
+  const b = t.bbox;
+  fitTo([Math.min(b[0], m.x), Math.min(b[1], m.y), Math.max(b[2], m.x), Math.max(b[3], m.y)], true, 1500);
+  applyVB();
+}
+
+// ---------- panel ----------
+function buildPanel() {
+  $('areaList').innerHTML = AREAS.map((a, i) => {
+    const ts = towns.filter(t => t.area === a);
+    const city = a.endsWith('区') ? 'さいたま市 ' : '';
+    return `<label><input type="checkbox" id="area-${i}" data-a="${a}" ${enabled.includes(a) ? 'checked' : ''}>
+      <span class="sw" style="background:var(--b${i})"></span><span class="an">${city}${a}</span>
+      <span class="ap" data-ap="${a}">${ts.filter(t => lv(t.id) >= 3).length} / ${ts.length}</span></label>`;
+  }).join('');
+}
+function refreshPanelCounts() {
+  document.querySelectorAll('[data-ap]').forEach(s => { const ts = towns.filter(t => t.area === s.dataset.ap); s.textContent = `${ts.filter(t => lv(t.id) >= 3).length} / ${ts.length}`; });
+}
+$('openPanel').onclick = () => { refreshPanelCounts(); $('panelWrap').hidden = false; $('closePanel').focus(); };
+$('allOn').onclick = () => document.querySelectorAll('#areaList input').forEach(c => c.checked = true);
+function closePanel() {
+  enabled = [...document.querySelectorAll('#areaList input')].filter(c => c.checked).map(c => c.dataset.a);
+  store.set('areas', enabled); $('panelWrap').hidden = true; $('resetConfirm').hidden = true;
+  paintAll(); updateProgress(); setMode(mode);
+}
+$('closePanel').onclick = closePanel;
+$('panelWrap').addEventListener('click', e => { if (e.target === $('panelWrap')) closePanel(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('panelWrap').hidden) closePanel();
+  else if ((e.key === 'Enter' || e.key === ' ') && $('nextBtn') && document.activeElement === document.body) nextQuestion();
+});
+$('resetBtn').onclick = () => { $('resetConfirm').hidden = false; };
+$('resetNo').onclick = () => { $('resetConfirm').hidden = true; };
+$('resetYes').onclick = () => { prog = {}; store.set('prog', prog); streak = 0; $('streak').textContent = 0; $('resetConfirm').hidden = true; paintAll(); updateProgress(); refreshPanelCounts(); };
+})();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+</script>
+</body>
+</html>

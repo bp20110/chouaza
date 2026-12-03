@@ -1,0 +1,17 @@
+{
+  "name": "町字マップ道場",
+  "short_name": "町字道場",
+  "description": "さいたま市北部・上尾市・桶川市の町字を地図で覚えるクイズ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121a1d",
+  "theme_color": "#123a46",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
